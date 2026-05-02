@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>零用金填報系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Noto+Sans+TC', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.5rem;
+            margin-top: 0.25rem;
+            transition: all 0.2s;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        .admin-section { display: none; }
+        body.is-admin .admin-section { display: block; }
+        body.is-admin .user-section { display: none; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        
+        <!-- 狀態與登入列 -->
+        <header class="mb-8 flex justify-between items-end">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">零用金記錄發送系統</h1>
+                <p class="text-slate-500 text-sm">數據將自動同步至雲端資料庫</p>
+            </div>
+            <div class="flex flex-col items-end gap-2">
+                <div id="admin-login-ui" class="flex items-center gap-2">
+                    <input type="password" id="admin-pass" placeholder="管理密碼" class="text-xs border rounded px-2 py-1 w-24 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                    <button onclick="checkAdmin()" class="text-xs bg-slate-200 px-2 py-1 rounded hover:bg-slate-300 transition">管理員登入</button>
+                </div>
+                <button id="logout-btn" onclick="logoutAdmin()" class="hidden text-xs bg-rose-100 text-rose-600 px-3 py-1 rounded font-bold hover:bg-rose-200 transition">登出管理模式</button>
+                <span id="sync-status" class="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-600 font-medium">連線中...</span>
+            </div>
+        </header>
+
+        <!-- 管理員數據中心 -->
+        <section class="admin-section mb-8 fade-in">
+            <div class="bg-slate-800 text-white p-6 rounded-2xl shadow-xl border border-slate-700">
+                <div class="flex justify-between items-center mb-6 border-b border-slate-700 pb-4">
+                    <h2 class="text-xl font-bold flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        數據彙整中心
+                    </h2>
+                    <span id="total-count" class="bg-slate-700 px-3 py-1 rounded-full text-xs text-slate-300 font-mono">載入中...</span>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-4">
+                        <p class="text-slate-400 text-sm leading-relaxed">您可以導出所有使用者的記錄為 CSV 檔案，並上傳至您指定的 Google Drive 資料夾存檔。</p>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <button onclick="exportAllToCSV()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition shadow-lg flex items-center justify-center gap-2 text-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                1. 導出 CSV 報表
+                            </button>
+                            <a href="https://drive.google.com/drive/folders/1R2EuNxnfytrPhHf5wDx1yDRuJAyfpBsu?usp=drive_link" target="_blank" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl transition shadow-lg text-center flex items-center justify-center gap-2 text-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                2. 前往雲端資料夾
+                            </a>
+                        </div>
+                    </div>
+                    <div class="bg-slate-700/50 p-4 rounded-xl border border-slate-600 flex flex-col justify-between">
+                        <div>
+                            <p class="text-rose-400 text-xs font-bold mb-1 uppercase">維護區域</p>
+                            <p class="text-slate-400 text-[10px] mb-3">此動作將清空雲端所有記錄，通常在結帳並存檔至 Drive 後執行。</p>
+                        </div>
+                        <button onclick="clearCloudDatabase()" class="w-full bg-transparent border border-rose-500/50 text-rose-500 hover:bg-rose-500 hover:text-white py-2 rounded-lg text-xs font-bold transition">
+                            清空雲端數據
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 使用者填報 -->
+        <main class="user-section fade-in">
+            <div class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-200">
+                <form id="record-form" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">記錄人姓名 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="recorder" placeholder="填寫您的姓名" required class="form-input bg-slate-50">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">所屬部門 <span class="text-rose-500">*</span></label>
+                            <select id="dept" required class="form-input bg-slate-50">
+                                <option value="工程部">工程部</option>
+                                <option value="管理部">管理部</option>
+                                <option value="業務部">業務部</option>
+                            </select>
+                        </div>
+                    </div>
+                    <hr class="border-slate-100">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">日期</label>
+                            <input type="date" id="date" required class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">會計科目</label>
+                            <input type="text" id="subject" placeholder="如：文具用品、維修費" required class="form-input">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700">摘要內容</label>
+                        <input type="text" id="summary" placeholder="請簡述用途" required class="form-input">
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">單據類型</label>
+                            <select id="docType" class="form-input">
+                                <option value="發票">發票</option>
+                                <option value="收據">收據</option>
+                                <option value="其他">其他</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">憑證號碼</label>
+                            <input type="text" id="voucherNo" placeholder="No." class="form-input">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-blue-700">實際支出人 <span class="text-rose-500">*</span></label>
+                            <input type="text" id="spender" placeholder="誰付的錢" required class="form-input border-blue-200 bg-blue-50/30">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="bg-emerald-50 p-4 rounded-2xl border border-emerald-100">
+                            <label class="block text-xs font-bold text-emerald-700 mb-1">收入金額</label>
+                            <input type="number" id="income" value="0" min="0" class="w-full bg-transparent text-xl font-bold text-emerald-800 focus:outline-none">
+                        </div>
+                        <div class="bg-rose-50 p-4 rounded-2xl border border-rose-100">
+                            <label class="block text-xs font-bold text-rose-700 mb-1">支出金額</label>
+                            <input type="number" id="expense" value="0" min="0" class="w-full bg-transparent text-xl font-bold text-rose-800 focus:outline-none">
+                        </div>
+                    </div>
+                    <button type="submit" id="submit-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl transition shadow-xl shadow-blue-100 flex items-center justify-center gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polyline points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        發送記錄至雲端
+                    </button>
+                </form>
+            </div>
+        </main>
+
+        <footer class="mt-12 text-center text-slate-400 text-xs">
+            系統會自動記住您的姓名。發送後的資料將由管理員統一彙整至 Google Drive。
+        </footer>
+    </div>
+
+    <!-- 通知 Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-full shadow-2xl transition-all duration-300 opacity-0 pointer-events-none translate-y-4 z-50 flex items-center gap-2">
+        <span id="toast-text"></span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'petty-cash-collector';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+        let allRecords = [];
+        const ADMIN_PASS = "admin123";
+
+        const recordForm = document.getElementById('record-form');
+        const recorderInput = document.getElementById('recorder');
+        const deptInput = document.getElementById('dept');
+        const submitBtn = document.getElementById('submit-btn');
+        const syncStatus = document.getElementById('sync-status');
+
+        document.getElementById('date').valueAsDate = new Date();
+        recorderInput.value = localStorage.getItem('last_recorder') || "";
+        deptInput.value = localStorage.getItem('last_dept') || "工程部";
+
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) { console.error(err); }
+        };
+        initAuth();
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                syncStatus.textContent = "雲端同步已就緒";
+                syncStatus.classList.replace('bg-amber-100', 'bg-emerald-100');
+                syncStatus.classList.replace('text-amber-600', 'text-emerald-600');
+                startDataSync();
+            }
+        });
+
+        function startDataSync() {
+            if (!currentUser) return;
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'records'), (snapshot) => {
+                allRecords = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                document.getElementById('total-count').textContent = `雲端累積 ${allRecords.length} 筆記錄`;
+            });
+        }
+
+        window.checkAdmin = () => {
+            if (document.getElementById('admin-pass').value === ADMIN_PASS) {
+                document.body.classList.add('is-admin');
+                document.getElementById('admin-login-ui').classList.add('hidden');
+                document.getElementById('logout-btn').classList.remove('hidden');
+                showToast("管理員權限已解鎖");
+            } else { showToast("密碼錯誤"); }
+        };
+
+        window.logoutAdmin = () => {
+            document.body.classList.remove('is-admin');
+            document.getElementById('admin-login-ui').classList.remove('hidden');
+            document.getElementById('logout-btn').classList.add('hidden');
+            document.getElementById('admin-pass').value = "";
+            showToast("已退出管理模式");
+        };
+
+        recordForm.onsubmit = async (e) => {
+            e.preventDefault();
+            if (!currentUser) return showToast("連線中...");
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = "正在發送...";
+
+            const data = {
+                date: document.getElementById('date').value,
+                subject: document.getElementById('subject').value,
+                summary: document.getElementById('summary').value,
+                docType: document.getElementById('docType').value,
+                voucherNo: document.getElementById('voucherNo').value || '-',
+                department: deptInput.value,
+                spender: document.getElementById('spender').value,
+                income: parseFloat(document.getElementById('income').value) || 0,
+                expense: parseFloat(document.getElementById('expense').value) || 0,
+                recordedBy: recorderInput.value,
+                timestamp: new Date().toISOString()
+            };
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'records'), data);
+                localStorage.setItem('last_recorder', recorderInput.value);
+                localStorage.setItem('last_dept', deptInput.value);
+                showToast("發送成功！已存至雲端");
+                document.getElementById('subject').value = "";
+                document.getElementById('summary').value = "";
+                document.getElementById('voucherNo').value = "";
+                document.getElementById('income').value = "0";
+                document.getElementById('expense').value = "0";
+                document.getElementById('spender').value = "";
+            } catch (err) { showToast("發送失敗"); }
+            finally { 
+                submitBtn.disabled = false; 
+                submitBtn.innerHTML = "發送記錄至雲端";
+            }
+        };
+
+        window.exportAllToCSV = () => {
+            if (!allRecords.length) return showToast("無數據可導出");
+            const sorted = [...allRecords].sort((a, b) => new Date(a.date) - new Date(b.date));
+            const h = ["日期", "會計科目", "摘要", "單據類型", "憑證號", "單位", "支出人", "收入", "支出", "記錄人", "發送時間"];
+            const csv = "\ufeff" + [h.join(','), ...sorted.map(r => [r.date, r.subject, `"${r.summary.replace(/"/g, '""')}"`, r.docType, r.voucherNo, r.department, r.spender, r.income, r.expense, r.recordedBy, r.timestamp].join(','))].join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+            link.download = `零用金彙整_${new Date().toLocaleDateString().replace(/\//g, '-')}.csv`;
+            link.click();
+            showToast("CSV 已生成");
+        };
+
+        window.clearCloudDatabase = async () => {
+            if (!confirm("確定清空雲端資料？請確認已存檔至 Drive。")) return;
+            showToast("正在清空...");
+            const promises = allRecords.map(r => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'records', r.id)));
+            await Promise.all(promises);
+            showToast("已清空");
+        };
+
+        function showToast(m) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = m;
+            t.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            t.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                t.classList.remove('opacity-100', 'translate-y-0');
+                t.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
